@@ -1,0 +1,87 @@
+== 1) gprof (N=1024, 1 repetición, sin verificación) ==
+naive        M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 4.2500 ± 0.0000 s (min 4.2500) | 0.51 GFLOP/s | setup 0.043 s
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls   s/call   s/call  name    
+100.00      4.21     4.21        1     4.21     4.21  naive_rows
+  0.00      4.21     0.00  2097152     0.00     0.00  xorshift32
+  0.00      4.21     0.00        4     0.00     0.00  mat_free
+  0.00      4.21     0.00        4     0.00     0.00  wall_time
+  0.00      4.21     0.00        3     0.00     0.00  mat_alloc
+  0.00      4.21     0.00        2     0.00     0.00  mat_fill_random
+  0.00      4.21     0.00        1     0.00     0.00  mat_zero
+  0.00      4.21     0.00        1     0.00     4.21  matmul_naive
+  0.00      4.21     0.00        1     0.00     0.00  run
+ikj          M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 0.1552 ± 0.0000 s (min 0.1552) | 13.84 GFLOP/s | setup 0.045 s
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ms/call  ms/call  name    
+100.00      0.15     0.15        1   150.00   150.00  ikj_rows
+  0.00      0.15     0.00  2097152     0.00     0.00  xorshift32
+  0.00      0.15     0.00        4     0.00     0.00  mat_free
+  0.00      0.15     0.00        4     0.00     0.00  wall_time
+  0.00      0.15     0.00        3     0.00     0.00  mat_alloc
+  0.00      0.15     0.00        2     0.00     0.00  mat_fill_random
+  0.00      0.15     0.00        1     0.00     0.00  mat_zero
+  0.00      0.15     0.00        1     0.00   150.00  matmul_ikj
+  0.00      0.15     0.00        1     0.00     0.00  run
+blocked      M=1024 N=1024 K=1024 bs=128 hilos=1 | t = 0.0877 ± 0.0000 s (min 0.0877) | 24.50 GFLOP/s | setup 0.034 s
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ms/call  ms/call  name    
+100.00      0.08     0.08      512     0.16     0.16  block_kernel
+  0.00      0.08     0.00  2097152     0.00     0.00  xorshift32
+  0.00      0.08     0.00        4     0.00     0.00  mat_free
+  0.00      0.08     0.00        4     0.00     0.00  wall_time
+  0.00      0.08     0.00        3     0.00     0.00  mat_alloc
+  0.00      0.08     0.00        2     0.00     0.00  mat_fill_random
+  0.00      0.08     0.00        1     0.00     0.00  mat_zero
+  0.00      0.08     0.00        1     0.00    80.00  matmul_blocked
+  0.00      0.08     0.00        1     0.00     0.00  run
+== 2) cachegrind (N=512) ==
+--- naive N=512
+==2280== D refs:        206,963,853  (201,955,703 rd   + 5,008,150 wr)
+==2280== D1  misses:    134,628,115  (134,512,799 rd   +   115,316 wr)
+==2280== LLd misses:         51,499  (      1,837 rd   +    49,662 wr)
+==2280== D1  miss rate:        65.0% (       66.6%     +       2.3%  )
+==2280== LLd miss rate:         0.0% (        0.0%     +       1.0%  )
+--- ikj N=512
+==2282== D refs:        39,692,470  (26,489,749 rd   + 13,202,721 wr)
+==2282== D1  misses:     8,524,561  ( 8,408,733 rd   +    115,828 wr)
+==2282== LLd misses:        51,498  (     1,836 rd   +     49,662 wr)
+==2282== D1  miss rate:       21.5% (      31.7%     +        0.9%  )
+==2282== LLd miss rate:        0.1% (       0.0%     +        0.4%  )
+--- blocked N=512
+==2284== D refs:        44,641,669  (30,796,430 rd   + 13,845,239 wr)
+==2284== D1  misses:     8,639,876  ( 8,524,540 rd   +    115,336 wr)
+==2284== LLd misses:        51,498  (     1,836 rd   +     49,662 wr)
+==2284== D1  miss rate:       19.4% (      27.7%     +        0.8%  )
+==2284== LLd miss rate:        0.1% (       0.0%     +        0.4%  )
+--- naive N=1000
+==2286== D refs:        1,521,136,973  (1,502,108,292 rd   + 19,028,681 wr)
+==2286== D1  misses:    1,064,377,857  (1,063,002,225 rd   +  1,375,632 wr)
+==2286== LLd misses:          189,850  (        1,837 rd   +    188,013 wr)
+==2286== D1  miss rate:          70.0% (         70.8%     +        7.2%  )
+==2286== LLd miss rate:           0.0% (          0.0%     +        1.0%  )
+--- naive N=1024
+==2290== D refs:        1,632,770,153  (1,612,818,419 rd   + 19,951,734 wr)
+==2290== D1  misses:    1,076,362,536  (1,074,920,108 rd   +  1,442,428 wr)
+==2290== LLd misses:          198,960  (        1,837 rd   +    197,123 wr)
+==2290== D1  miss rate:          65.9% (         66.6%     +        7.2%  )
+==2290== LLd miss rate:           0.0% (          0.0%     +        1.0%  )
+== 3) cachegrind simulando una L2 de 2 MiB, 16 vías, como último nivel ==
+--- naive N=1000 (LL = L2 2097152,16,64)
+==2295== LLd misses:       63,003,177  (   62,565,098 rd   +    438,079 wr)
+==2295== D1  miss rate:          70.0% (         70.8%     +        7.2%  )
+==2295== LLd miss rate:           4.1% (          4.2%     +        2.3%  )
+--- naive N=1024 (LL = L2 2097152,16,64)
+==2300== LLd misses:    1,076,300,800  (1,074,858,425 rd   +  1,442,375 wr)
+==2300== D1  miss rate:          65.9% (         66.6%     +        7.2%  )
+==2300== LLd miss rate:          65.9% (         66.6%     +        7.2%  )
+Listo. Resultados en /home/claude/matmul-paralelo/results/profile

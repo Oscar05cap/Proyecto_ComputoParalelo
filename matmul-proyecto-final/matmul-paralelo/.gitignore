@@ -1,0 +1,10 @@
+# binarios y artefactos de compilación
+bin/
+*.o
+gmon.out
+
+# salidas grandes de cachegrind (se regeneran con scripts/profile_h1.sh; los .log sí se versionan)
+results/profile/*.out
+
+# Python
+__pycache__/

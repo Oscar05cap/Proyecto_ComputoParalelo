@@ -1,0 +1,16 @@
+# Réplicas del speedup con p = 2 (2026-11-24, misma VM de 2 vCPU que results/hardware.txt)
+# Cada T es el promedio de 5 repeticiones (3 para la ingenua). Rondas alternadas V1 / V2.
+# Comando: ./bin/matmul_bench --algo {ikj|omp_ikj --threads 2} --n N --reps 5
+
+ronda  versión   N     T1 (s)   T2 (s)   S
+1      ikj       1000  0.1457   0.0598   2.44
+1      ikj       1024  0.1545   0.0781   1.98
+2      ikj       1000  0.1491   0.0569   2.62
+2      ikj       1024  0.1545   0.0697   2.22
+3      ikj       1000  0.1446   0.0693   2.09
+3      ikj       1024  0.1557   0.0699   2.23
+1      naive     1024  —        —        2.77
+2      naive     1024  —        —        3.00
+
+# Conclusión: S > 2 con 2 hilos es reproducible para las versiones que leen B completa
+# desde L3 en cada fila (ingenua, i-k-j). La versión por bloques nunca lo muestra (1.82–1.95).

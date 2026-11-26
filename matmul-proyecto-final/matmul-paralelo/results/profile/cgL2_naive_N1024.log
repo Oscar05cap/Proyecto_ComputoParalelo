@@ -1,0 +1,27 @@
+==2300== Cachegrind, a high-precision tracing profiler
+==2300== Copyright (C) 2002-2017, and GNU GPL'd, by Nicholas Nethercote et al.
+==2300== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2300== Command: /home/claude/matmul-paralelo/bin/matmul_bench_cg --algo naive --n 1024 --reps 1 --warmup 0
+==2300== 
+--2300-- warning: L3 cache found, using its data for the LL simulation.
+--2300-- warning: specified LL cache: line_size 64  assoc 20  total_size 272,629,760
+--2300-- warning: simulated LL cache: line_size 64  assoc 33  total_size 276,824,064
+==2300== brk segment overflow in thread #1: can't grow to 0x485c000
+==2300== (see section Limitations in user manual)
+==2300== NOTE: further instances of this message will not be shown
+==2300== 
+==2300== I refs:        4,637,267,268
+==2300== I1  misses:            2,266
+==2300== LLi misses:            2,171
+==2300== I1  miss rate:          0.00%
+==2300== LLi miss rate:          0.00%
+==2300== 
+==2300== D refs:        1,632,770,155  (1,612,818,424 rd   + 19,951,731 wr)
+==2300== D1  misses:    1,076,362,536  (1,074,920,108 rd   +  1,442,428 wr)
+==2300== LLd misses:    1,076,300,800  (1,074,858,425 rd   +  1,442,375 wr)
+==2300== D1  miss rate:          65.9% (         66.6%     +        7.2%  )
+==2300== LLd miss rate:          65.9% (         66.6%     +        7.2%  )
+==2300== 
+==2300== LL refs:       1,076,364,802  (1,074,922,374 rd   +  1,442,428 wr)
+==2300== LL misses:     1,076,302,971  (1,074,860,596 rd   +  1,442,375 wr)
+==2300== LL miss rate:           17.2% (         17.2%     +        7.2%  )
