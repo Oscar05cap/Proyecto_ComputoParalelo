@@ -1,0 +1,24 @@
+==2282== Cachegrind, a high-precision tracing profiler
+==2282== Copyright (C) 2002-2017, and GNU GPL'd, by Nicholas Nethercote et al.
+==2282== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==2282== Command: /home/claude/matmul-paralelo/bin/matmul_bench_cg --algo ikj --n 512 --reps 1 --warmup 0
+==2282== 
+--2282-- warning: L3 cache found, using its data for the LL simulation.
+--2282-- warning: specified LL cache: line_size 64  assoc 20  total_size 272,629,760
+--2282-- warning: simulated LL cache: line_size 64  assoc 33  total_size 276,824,064
+==2282== 
+==2282== I refs:        84,684,895
+==2282== I1  misses:         2,229
+==2282== LLi misses:         2,018
+==2282== I1  miss rate:       0.00%
+==2282== LLi miss rate:       0.00%
+==2282== 
+==2282== D refs:        39,692,470  (26,489,749 rd   + 13,202,721 wr)
+==2282== D1  misses:     8,524,561  ( 8,408,733 rd   +    115,828 wr)
+==2282== LLd misses:        51,498  (     1,836 rd   +     49,662 wr)
+==2282== D1  miss rate:       21.5% (      31.7%     +        0.9%  )
+==2282== LLd miss rate:        0.1% (       0.0%     +        0.4%  )
+==2282== 
+==2282== LL refs:        8,526,790  ( 8,410,962 rd   +    115,828 wr)
+==2282== LL misses:         53,516  (     3,854 rd   +     49,662 wr)
+==2282== LL miss rate:         0.0% (       0.0%     +        0.4%  )

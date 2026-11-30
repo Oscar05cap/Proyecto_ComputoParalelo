@@ -4,6 +4,7 @@
 #   2) Escalamiento DÉBIL (Gustafson): el trabajo por hilo se mantiene,
 #      N(p) ≈ N1 * p^(1/3)  (el trabajo crece como N^3), redondeado a múltiplo de BS.
 #   3) Potencias de 2 con hilos: N = 1000 vs 1024 para la ingenua.
+#   4) Inicialización serial vs paralela (--init par): ¿cuánto baja f de Amdahl?
 # La referencia T1 para el speedup es la versión V1 secuencial correspondiente
 # (naive -> omp_naive, ikj -> omp_ikj, blocked -> omp_blocked).
 # Uso:  ./scripts/run_h2.sh
@@ -52,6 +53,15 @@ for n in 1000 1024; do
     for p in $THREADS; do
         "$BIN" --algo omp_naive --n "$n" --threads "$p" --reps "$REPS" --warmup "$WARMUP" \
                --csv "$RAW/h2_alias.csv"
+    done
+done
+echo "== 4) Inicialización serial vs paralela (omp_blocked, p = $NPROC) =="
+rm -f "$RAW/h2_init.csv"
+for n in $SIZES; do
+    "$BIN" --algo blocked --n "$n" --bs "$BS" --reps "$REPS" --warmup "$WARMUP" --csv "$RAW/h2_init.csv"
+    for init in serial par; do
+        "$BIN" --algo omp_blocked --n "$n" --bs "$BS" --threads "$NPROC" --init "$init" \
+               --reps "$REPS" --warmup "$WARMUP" --check --csv "$RAW/h2_init.csv"
     done
 done
 echo "Listo. CSV en $RAW/h2_*.csv"

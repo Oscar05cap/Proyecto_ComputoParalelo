@@ -1,0 +1,14 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ms/call  ms/call  name    
+100.00      0.15     0.15        1   150.00   150.00  ikj_rows
+  0.00      0.15     0.00  2097152     0.00     0.00  xorshift32
+  0.00      0.15     0.00        4     0.00     0.00  mat_free
+  0.00      0.15     0.00        4     0.00     0.00  wall_time
+  0.00      0.15     0.00        3     0.00     0.00  mat_alloc
+  0.00      0.15     0.00        2     0.00     0.00  mat_fill_random
+  0.00      0.15     0.00        1     0.00     0.00  mat_zero
+  0.00      0.15     0.00        1     0.00   150.00  matmul_ikj
+  0.00      0.15     0.00        1     0.00     0.00  run

@@ -4,7 +4,9 @@
 **Tema 4:** Multiplicación de matrices como núcleo del deep learning.
 **Equipo:** [Integrante 1] · [Integrante 2] · [Integrante 3]
 
-> Cifras generadas con `scripts/run_h2.sh` y `scripts/analyze.py`. La tabla completa (todas las versiones, tamaños y hilos, con desviaciones) está en `results/h2_summary.md`, y los datos crudos en `results/raw/h2_*.csv`.
+> **Nota (29 nov):** este documento es el avance tal como se entregó. Sus cifras corresponden a la corrida del 24 nov, archivada en `results/archive_h2_nov24/`, y sus figuras están en `docs/figs_h2/`. Después se activó la contracción a FMA (`-ffp-contract=fast`, +16 %; ver `results/fma_ab.txt`) y se volvió a medir todo. Las cifras finales están en el reporte final.
+
+> Cifras generadas con `scripts/run_h2.sh` y `scripts/analyze.py`. La tabla completa (todas las versiones, tamaños y hilos, con desviaciones) está en `results/archive_h2_nov24/h2_summary.md`, y los datos crudos en `results/archive_h2_nov24/raw/h2_*.csv`.
 
 ## 1. Resumen
 
@@ -66,11 +68,11 @@ La igualdad exacta se cumple porque cada `C[i][j]` lo calcula un solo hilo con l
 
 ## 4. Resultados: escalamiento fuerte
 
-![Speedup](figs/h2_speedup.png)
+![Speedup](figs_h2/h2_speedup.png)
 
-![Eficiencia](figs/h2_efficiency.png)
+![Eficiencia](figs_h2/h2_efficiency.png)
 
-Resultados con p = 2 (la tabla completa, con p = 1 y p = 4, está en `results/h2_summary.md`):
+Resultados con p = 2 (la tabla completa, con p = 1 y p = 4, está en `results/archive_h2_nov24/h2_summary.md`):
 
 | Versión | N | T₁ V1 (s) | T₂ V2 (s) | GFLOP/s | Speedup S | Eficiencia E | Karp-Flatt e |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -92,7 +94,7 @@ Lo que muestran los datos:
 
 ### Speedup superlineal (S > p)
 
-Con N = 1024, la ingenua i-j-k obtiene S = 2.61 y la i-k-j S = 2.35 con solo 2 hilos (E > 1, Karp-Flatt negativo). Como no es lo esperado, lo repetimos en rondas alternadas (`results/superlineal_replicas.txt`) y en la corrida independiente de la sección 6:
+Con N = 1024, la ingenua i-j-k obtiene S = 2.61 y la i-k-j S = 2.35 con solo 2 hilos (E > 1, Karp-Flatt negativo). Como no es lo esperado, lo repetimos en rondas alternadas (`results/archive_h2_nov24/superlineal_replicas.txt`) y en la corrida independiente de la sección 6:
 
 | Versión | N | Speedup con p = 2 en distintas corridas |
 |---|---:|---|
@@ -131,7 +133,7 @@ e = (1/S − 1/p)/(1 − 1/p) estima la fracción serial **a partir del speedup 
 
 ### Ley de Gustafson-Barsis (escalamiento débil)
 
-![Escalamiento débil](figs/h2_weak.png)
+![Escalamiento débil](figs_h2/h2_weak.png)
 
 Aquí el problema crece con los hilos para mantener constante el trabajo por hilo: N(p) ≈ 1024·p^(1/3), redondeado a un múltiplo de bs (N = 1024 con p = 1 y N = 1280 con p = 2). Gustafson predice un speedup escalado S_G(p) = p − f·(p − 1).
 

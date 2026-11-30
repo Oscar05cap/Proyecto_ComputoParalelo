@@ -1,0 +1,53 @@
+Hardware guardado en /home/claude/matmul-paralelo/results/hardware.txt
+Hilos: 1 2 4
+== 1) Escalamiento fuerte ==
+naive        M=512 N=512 K=512 bs=0 hilos=1 | t = 0.1560 ± 0.0112 s (min 0.1409) | 1.72 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+omp_naive    M=512 N=512 K=512 bs=0 hilos=1 | t = 0.1545 ± 0.0026 s (min 0.1513) | 1.74 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+omp_naive    M=512 N=512 K=512 bs=0 hilos=2 | t = 0.0816 ± 0.0056 s (min 0.0780) | 3.29 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+omp_naive    M=512 N=512 K=512 bs=0 hilos=4 | t = 0.0873 ± 0.0200 s (min 0.0779) | 3.07 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+ikj          M=512 N=512 K=512 bs=0 hilos=1 | t = 0.0106 ± 0.0025 s (min 0.0090) | 25.40 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+omp_ikj      M=512 N=512 K=512 bs=0 hilos=1 | t = 0.0096 ± 0.0007 s (min 0.0088) | 28.01 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+omp_ikj      M=512 N=512 K=512 bs=0 hilos=2 | t = 0.0061 ± 0.0014 s (min 0.0045) | 43.98 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+omp_ikj      M=512 N=512 K=512 bs=0 hilos=4 | t = 0.0050 ± 0.0004 s (min 0.0047) | 53.66 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+blocked      M=512 N=512 K=512 bs=128 hilos=1 | t = 0.0095 ± 0.0001 s (min 0.0094) | 28.12 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+omp_blocked  M=512 N=512 K=512 bs=128 hilos=1 | t = 0.0098 ± 0.0002 s (min 0.0096) | 27.43 GFLOP/s | setup 0.002 s | err 7.47e-07 OK
+omp_blocked  M=512 N=512 K=512 bs=128 hilos=2 | t = 0.0049 ± 0.0001 s (min 0.0048) | 54.88 GFLOP/s | setup 0.002 s | err 7.47e-07 OK
+omp_blocked  M=512 N=512 K=512 bs=128 hilos=4 | t = 0.0048 ± 0.0000 s (min 0.0048) | 55.35 GFLOP/s | setup 0.003 s | err 7.47e-07 OK
+naive        M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 4.0136 ± 0.2327 s (min 3.7810) | 0.54 GFLOP/s | setup 0.011 s | err 1.84e-06 OK
+omp_naive    M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 3.8724 ± 0.1054 s (min 3.7832) | 0.55 GFLOP/s | setup 0.011 s | err 1.84e-06 OK
+omp_naive    M=1024 N=1024 K=1024 bs=0 hilos=2 | t = 1.5361 ± 0.0551 s (min 1.4700) | 1.40 GFLOP/s | setup 0.013 s | err 1.84e-06 OK
+omp_naive    M=1024 N=1024 K=1024 bs=0 hilos=4 | t = 1.4696 ± 0.0392 s (min 1.4324) | 1.46 GFLOP/s | setup 0.013 s | err 1.84e-06 OK
+ikj          M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 0.1546 ± 0.0038 s (min 0.1527) | 13.89 GFLOP/s | setup 0.012 s | err 1.84e-06 OK
+omp_ikj      M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 0.1426 ± 0.0030 s (min 0.1398) | 15.06 GFLOP/s | setup 0.010 s | err 1.84e-06 OK
+omp_ikj      M=1024 N=1024 K=1024 bs=0 hilos=2 | t = 0.0657 ± 0.0016 s (min 0.0637) | 32.67 GFLOP/s | setup 0.010 s | err 1.84e-06 OK
+omp_ikj      M=1024 N=1024 K=1024 bs=0 hilos=4 | t = 0.0710 ± 0.0055 s (min 0.0629) | 30.26 GFLOP/s | setup 0.011 s | err 1.84e-06 OK
+blocked      M=1024 N=1024 K=1024 bs=128 hilos=1 | t = 0.0853 ± 0.0006 s (min 0.0848) | 25.18 GFLOP/s | setup 0.010 s | err 1.84e-06 OK
+omp_blocked  M=1024 N=1024 K=1024 bs=128 hilos=1 | t = 0.0842 ± 0.0002 s (min 0.0840) | 25.50 GFLOP/s | setup 0.010 s | err 1.84e-06 OK
+omp_blocked  M=1024 N=1024 K=1024 bs=128 hilos=2 | t = 0.0459 ± 0.0073 s (min 0.0422) | 46.83 GFLOP/s | setup 0.010 s | err 1.84e-06 OK
+omp_blocked  M=1024 N=1024 K=1024 bs=128 hilos=4 | t = 0.0456 ± 0.0029 s (min 0.0424) | 47.08 GFLOP/s | setup 0.012 s | err 1.84e-06 OK
+ikj          M=2048 N=2048 K=2048 bs=0 hilos=1 | t = 1.0877 ± 0.0546 s (min 1.0096) | 15.79 GFLOP/s | setup 0.042 s | err 1.89e-06 OK
+omp_ikj      M=2048 N=2048 K=2048 bs=0 hilos=1 | t = 1.1293 ± 0.0665 s (min 1.0522) | 15.21 GFLOP/s | setup 0.044 s | err 1.89e-06 OK
+omp_ikj      M=2048 N=2048 K=2048 bs=0 hilos=2 | t = 0.5793 ± 0.0420 s (min 0.5213) | 29.66 GFLOP/s | setup 0.041 s | err 1.89e-06 OK
+omp_ikj      M=2048 N=2048 K=2048 bs=0 hilos=4 | t = 0.5550 ± 0.0676 s (min 0.4750) | 30.95 GFLOP/s | setup 0.042 s | err 1.89e-06 OK
+blocked      M=2048 N=2048 K=2048 bs=128 hilos=1 | t = 0.7813 ± 0.0447 s (min 0.7426) | 21.99 GFLOP/s | setup 0.043 s | err 1.89e-06 OK
+omp_blocked  M=2048 N=2048 K=2048 bs=128 hilos=1 | t = 0.7586 ± 0.0434 s (min 0.7144) | 22.65 GFLOP/s | setup 0.042 s | err 1.89e-06 OK
+omp_blocked  M=2048 N=2048 K=2048 bs=128 hilos=2 | t = 0.4287 ± 0.0665 s (min 0.3723) | 40.07 GFLOP/s | setup 0.042 s | err 1.89e-06 OK
+omp_blocked  M=2048 N=2048 K=2048 bs=128 hilos=4 | t = 0.4011 ± 0.0225 s (min 0.3658) | 42.83 GFLOP/s | setup 0.041 s | err 1.89e-06 OK
+== 2) Escalamiento débil (omp_blocked) ==
+blocked      M=1024 N=1024 K=1024 bs=128 hilos=1 | t = 0.1001 ± 0.0124 s (min 0.0899) | 21.46 GFLOP/s | setup 0.012 s
+omp_blocked  M=1024 N=1024 K=1024 bs=128 hilos=1 | t = 0.0886 ± 0.0050 s (min 0.0844) | 24.23 GFLOP/s | setup 0.010 s
+blocked      M=1280 N=1280 K=1280 bs=128 hilos=1 | t = 0.1682 ± 0.0036 s (min 0.1643) | 24.94 GFLOP/s | setup 0.016 s
+omp_blocked  M=1280 N=1280 K=1280 bs=128 hilos=2 | t = 0.0873 ± 0.0034 s (min 0.0845) | 48.04 GFLOP/s | setup 0.016 s
+blocked      M=1664 N=1664 K=1664 bs=128 hilos=1 | t = 0.4156 ± 0.0672 s (min 0.3650) | 22.17 GFLOP/s | setup 0.028 s
+omp_blocked  M=1664 N=1664 K=1664 bs=128 hilos=4 | t = 0.2166 ± 0.0328 s (min 0.1856) | 42.54 GFLOP/s | setup 0.034 s
+== 3) Potencias de 2 con hilos (ingenua) ==
+naive        M=1000 N=1000 K=1000 bs=0 hilos=1 | t = 0.8554 ± 0.0495 s (min 0.7881) | 2.34 GFLOP/s | setup 0.010 s
+omp_naive    M=1000 N=1000 K=1000 bs=0 hilos=1 | t = 0.8082 ± 0.0401 s (min 0.7849) | 2.47 GFLOP/s | setup 0.010 s
+omp_naive    M=1000 N=1000 K=1000 bs=0 hilos=2 | t = 0.4046 ± 0.0109 s (min 0.3932) | 4.94 GFLOP/s | setup 0.010 s
+omp_naive    M=1000 N=1000 K=1000 bs=0 hilos=4 | t = 0.4101 ± 0.0095 s (min 0.3983) | 4.88 GFLOP/s | setup 0.010 s
+naive        M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 4.3388 ± 0.1442 s (min 4.1275) | 0.49 GFLOP/s | setup 0.011 s
+omp_naive    M=1024 N=1024 K=1024 bs=0 hilos=1 | t = 4.5641 ± 0.1439 s (min 4.3455) | 0.47 GFLOP/s | setup 0.010 s
+omp_naive    M=1024 N=1024 K=1024 bs=0 hilos=2 | t = 1.4773 ± 0.0189 s (min 1.4553) | 1.45 GFLOP/s | setup 0.010 s
+omp_naive    M=1024 N=1024 K=1024 bs=0 hilos=4 | t = 1.5213 ± 0.0763 s (min 1.4651) | 1.41 GFLOP/s | setup 0.011 s
+Listo. CSV en /home/claude/matmul-paralelo/results/raw/h2_*.csv
+FIN

@@ -12,6 +12,10 @@ Métricas (p = número de hilos, T1 = tiempo de la V1 secuencial equivalente):
   Amdahl        S_A(p) = 1 / (f + (1 - f)/p),  f = T_serial / (T_serial + T1)
   Gustafson     S_G(p) = p - f_p (p - 1),      f_p = T_serial / (T_serial + Tp)  (medida en p)
 
+V3 / entrega final (si existe results/h3/, generado en Colab por scripts/run_h3.sh):
+  results/h3_summary.md, docs/figs/h3_*.png y roofline_gpu.png
+Roofline de CPU (si existe results/cpu_peak.txt): docs/figs/roofline_cpu.png
+
 Uso:  python3 scripts/analyze.py          (requiere pandas y matplotlib)
 """
 from __future__ import annotations
@@ -58,8 +62,8 @@ def physical_cores() -> int:
     return os.cpu_count() or 1
 
 
-def load(name: str) -> pd.DataFrame | None:
-    path = RAW / name
+def load(name: str, base: Path = RAW) -> pd.DataFrame | None:
+    path = base / name
     if not path.exists():
         print(f"  (no existe {path.name}, se omite)")
         return None
@@ -82,7 +86,8 @@ def plain_log_y(ax) -> None:
     """Eje y logarítmico con marcas legibles (0.5, 1, 2, 5, ...) en vez de 10^k."""
     ax.set_yscale("log")
     lo, hi = ax.get_ylim()
-    ticks = [t for t in (0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200) if lo <= t <= hi]
+    ticks = [t for t in (0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000,
+                         10000, 20000, 50000) if lo <= t <= hi]
     ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
     ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 
@@ -122,7 +127,7 @@ def h1() -> list[str]:
             r = a[a.algo == algo].sort_values("N")
             ax.errorbar(r.N, r.gflops, yerr=r.gflops_std, color=COLOR[algo], marker="o",
                         capsize=3, label=NAME[algo])
-            ax.annotate(f"{r.gflops.iloc[-1]:.1f}", (r.N.iloc[-1], r.gflops.iloc[-1]),
+            ax.annotate(f"{r.gflops.iloc[-1]:.3g}", (r.N.iloc[-1], r.gflops.iloc[-1]),
                         textcoords="offset points", xytext=(6, 0), va="center",
                         color=INK2, fontsize=9)
         plain_log_y(ax)
@@ -351,13 +356,310 @@ def h2(cores: int) -> list[str]:
     return md
 
 
+# ====================== inicialización paralela (Amdahl) ======================
+def h2_init(cores: int) -> list[str]:
+    d = load("h2_init.csv")
+    if d is None or "init" not in d.columns:
+        return []
+    a = d.groupby(["algo", "N", "threads", "init"], as_index=False).agg(
+        t=("time_s", "mean"), t_std=("time_s", "std"), setup=("t_setup_s", "mean"))
+    md = ["\n## Inicialización serial vs paralela (`--init par`)\n",
+          "T1 = V1 por bloques con inicialización serial. f = T_setup/(T_setup + T1) "
+          "usando el T_setup de cada modo. S_prog = (T_setup,V1 + T1)/(T_setup,modo + Tp).\n",
+          "| N | p | Inicialización | T_setup (s) | Tp (s) | f | Límite 1/f | S_prog medido | S_Amdahl |",
+          "|---:|---:|---|---:|---:|---:|---:|---:|---:|"]
+    for n in sorted(a.N.unique()):
+        s1 = a[(a.algo == "blocked") & (a.N == n)]
+        if s1.empty:
+            continue
+        s1 = s1.iloc[0]
+        for init in ["serial", "par"]:
+            r = a[(a.algo == "omp_blocked") & (a.N == n) & (a.init == init)]
+            if r.empty:
+                continue
+            r = r.iloc[0]
+            p = int(r.threads)
+            f = r.setup / (r.setup + s1.t)
+            s_prog = (s1.setup + s1.t) / (r.setup + r.t)
+            amd = 1 / (f + (1 - f) / p)
+            md.append(f"| {n} | {p} | {init} | {r.setup:.4f} | {fmt_t(r.t, r.t_std)} | {f:.4f} | "
+                      f"{1 / f:.1f} | {s_prog:.2f} | {amd:.2f} |")
+    return md
+
+
+# ================================ roofline ================================
+# Intensidad aritmética (FLOP por byte traído de memoria principal) con un modelo
+# simple de tráfico, sin caché, para N grande. FP32 = 4 bytes.
+#   - ingenuas CPU: cada fila de C vuelve a leer B completa  -> 4·N³ bytes  -> I = 0.5
+#   - por bloques bs: cada par de bloques (ii, jj) lee un panel de A y uno de B
+#       -> 8·N³/bs bytes -> I = bs/4
+#   - GPU ingenuo (bloques 32×8): A se reutiliza en un warp, B entre filas del bloque
+#       -> I = BX·BY / (2·(BX+BY)) = 3.2
+#   - GPU tiled T: I = T/4 ;  GPU_REG (mosaico de C 64×64): I = 64/4 = 16
+#   - cuBLAS: mosaicos de ~128×128 (estimado, la implementación es cerrada): I ≈ 32
+AI_CPU = {"naive": 0.5, "ikj": 0.5, "blocked": 32.0, "omp_blocked": 32.0}
+AI_GPU = {"gpu_naive": 3.2, "gpu_tiled16": 4.0, "gpu_tiled32": 8.0, "gpu_reg": 16.0, "cublas": 32.0}
+GPU_COLOR = {"gpu_naive": "#2a78d6", "gpu_tiled16": "#6250d6", "gpu_tiled32": "#b03fb5",
+             "gpu_reg": "#eb6834", "cublas": "#1baf7a"}
+GPU_NAME = {"gpu_naive": "CUDA ingenuo", "gpu_tiled16": "CUDA tiling 16×16",
+            "gpu_tiled32": "CUDA tiling 32×32", "gpu_reg": "CUDA tiling + registros",
+            "cublas": "cuBLAS (Sgemm)"}
+
+
+def read_kv(path: Path) -> dict:
+    out = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                try:
+                    out[k.strip()] = float(v)
+                except ValueError:
+                    out[k.strip()] = v.strip()
+    return out
+
+
+def draw_roofline(ax, peak: float, bw: float, label: str, ls="-", color=INK2):
+    x = np.logspace(-1.5, 2.5, 200)
+    ax.plot(x, np.minimum(peak, x * bw), ls=ls, color=color, lw=1.6, label=label)
+    ridge = peak / bw
+    return ridge
+
+
+def roofline_cpu(cores: int) -> list[str]:
+    kv = read_kv(ROOT / "results" / "cpu_peak.txt")
+    st = load("h2_strong.csv")
+    seq = load("h1_seq.csv")
+    if not kv or st is None or seq is None:
+        return []
+    peak, bw = kv["peak_fp32_gflops"], kv["bw_triad_gbs"]
+    peak1, bw1 = kv["peak_fp32_gflops_1thread"], kv["bw_triad_gbs_1thread"]
+    l3, l31 = kv.get("bw_l3_gbs"), kv.get("bw_l3_gbs_1thread")
+    a_seq, a_st = aggregate(seq), aggregate(st)
+    pts = []
+    for algo in ["naive", "ikj", "blocked"]:
+        r = a_seq[a_seq.algo == algo]
+        r = r[r.N == r.N.max()].iloc[0]
+        pts.append((f"V1 {NAME[algo]} (N={r.N})", AI_CPU[algo], r.gflops, COLOR[algo], "o", 1))
+    r = a_st[(a_st.algo == "omp_blocked") & (a_st.threads <= cores)]
+    r = r[r.N == r.N.max()].sort_values("threads").iloc[-1]
+    pts.append((f"V2 Por bloques, {int(r.threads)} hilos (N={r.N})", AI_CPU["omp_blocked"],
+                r.gflops, "#0d6b4a", "s", int(r.threads)))
+
+    fig, ax = plt.subplots(figsize=(6.6, 4.2))
+    ridge = draw_roofline(ax, peak, bw, f"Techo con {int(kv['cpu_threads'])} núcleos")
+    draw_roofline(ax, peak1, bw1, "Techo con 1 núcleo", ls="--")
+    if l31:
+        draw_roofline(ax, peak1, l31, "Techo de caché L3, 1 núcleo", ls=":", color="#6250d6")
+    for lab, ai, g, c, m, _ in pts:
+        ax.plot([ai], [g], marker=m, ms=8, color=c, ls="none", label=lab,
+                markeredgecolor=SURFACE, markeredgewidth=1.5)
+    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xlabel("Intensidad aritmética (FLOP/byte, modelo de tráfico a DRAM)")
+    ax.set_ylabel("GFLOP/s")
+    ax.set_title("Roofline de la CPU (techos medidos con bin/cpu_peak)")
+    ax.legend(fontsize=8, loc="lower right")
+    save(fig, "roofline_cpu.png")
+
+    md = ["\n## Roofline de la CPU\n",
+          f"Techos medidos (`results/cpu_peak.txt`): pico FP32 = **{peak:.0f} GFLOP/s** "
+          f"({peak1:.0f} con 1 núcleo), ancho de banda STREAM triad = **{bw:.1f} GB/s** "
+          f"({bw1:.1f} con 1 núcleo). Punto de quiebre (ridge) = {ridge:.1f} FLOP/byte.\n",
+          (f"Ancho de banda de la caché L3 (triad con 3 MiB por hilo): **{l3:.0f} GB/s** "
+           f"({l31:.0f} con 1 núcleo).\n" if l3 else ""),
+          "| Versión | I (FLOP/B) | GFLOP/s medido | Techo DRAM en esa I | Techo L3 en esa I | "
+          "% del techo DRAM | % del techo L3 | Limitado por |",
+          "|---|---:|---:|---:|---:|---:|---:|---|"]
+    for lab, ai, g, _, _, p in pts:
+        pk, b, c3 = (peak1, bw1, l31) if p == 1 else (peak, bw, l3)
+        roof = min(pk, ai * b)
+        roof3 = min(pk, ai * c3) if c3 else np.nan
+        lim = "cómputo" if ai * b >= pk else ("caché L3" if c3 and g > roof else "memoria")
+        r3 = "—" if np.isnan(roof3) else f"{roof3:.0f}"
+        p3 = "—" if np.isnan(roof3) else f"{100 * g / roof3:.0f} %"
+        md.append(f"| {lab} | {ai:g} | {g:.1f} | {roof:.0f} | {r3} | {100 * g / roof:.0f} % | {p3} | {lim} |")
+    return md
+
+
+# =============================== H3 (GPU) ===============================
+H3 = ROOT / "results" / "h3"
+
+
+def h3() -> list[str]:
+    g = load("h3_gpu.csv", H3)
+    c = load("h3_cpu.csv", H3)
+    if g is None:
+        return ["# Resultados V3 — GPU\n",
+                "Todavía no hay datos: corre `scripts/run_h3.sh` en Colab (notebook "
+                "`v3_gpu/colab_v3.ipynb`) y vuelve a ejecutar `scripts/analyze.py`.\n"]
+    dev = str(g.device.iloc[0])
+    G = g.groupby(["algo", "N"], as_index=False).agg(
+        tk=("t_kernel_s", "mean"), tk_std=("t_kernel_s", "std"), th=("t_h2d_s", "mean"),
+        td=("t_d2h_s", "mean"), gk=("gflops_kernel", "mean"), gk_std=("gflops_kernel", "std"),
+        gtot=("gflops_total", "mean"), err=("rel_err", "max"), ref=("ref", "first"),
+        setup=("t_setup_s", "mean"), reps=("rep", "size")).fillna(0.0)
+    C = aggregate(c) if c is not None else None
+    hw = (H3 / "hardware.txt").read_text() if (H3 / "hardware.txt").exists() else ""
+    cpu_model = re.search(r"Model name:\s*(.+)", hw)
+    ncpu = re.search(r"## nproc\s*\n\s*(\d+)", hw)
+    md = ["# Resultados V3 — GPU contra V1 y V2 (misma máquina)\n",
+          f"GPU: **{dev}**. CPU: {cpu_model.group(1).strip() if cpu_model else '?'} "
+          f"({ncpu.group(1) if ncpu else '?'} núcleos lógicos). Ver `results/h3/hardware.txt`.\n",
+          "t_kernel = solo la multiplicación (eventos CUDA); 'total' suma las copias CPU↔GPU. "
+          "% cuBLAS = GFLOP/s del kernel / GFLOP/s de cuBLAS con el mismo N.\n",
+          "\n## Tiempo y rendimiento de cada variante GPU\n",
+          "| N | Variante | reps | t_kernel (s) | GFLOP/s kernel | GFLOP/s con copias | % de cuBLAS | Error vs referencia |",
+          "|---:|---|---:|---:|---:|---:|---:|---|"]
+    order = list(GPU_NAME)
+    for n in sorted(G.N.unique()):
+        cb = G[(G.algo == "cublas") & (G.N == n)]
+        cbg = cb.gk.iloc[0] if not cb.empty else np.nan
+        for algo in order:
+            r = G[(G.algo == algo) & (G.N == n)]
+            if r.empty:
+                continue
+            r = r.iloc[0]
+            md.append(f"| {n} | {GPU_NAME[algo]} | {r.reps} | {r.tk:.5f} ± {r.tk_std:.5f} | "
+                      f"{r.gk:.0f} | {r.gtot:.0f} | {100 * r.gk / cbg:.0f} % | {r.err:.1e} ({r.ref}) |")
+
+    # --- speedup frente a la CPU de la misma máquina ---
+    if C is not None:
+        md += ["\n## Speedup de la GPU frente a la CPU de la misma máquina\n",
+               "Speedup = T_CPU / t_kernel (y entre paréntesis, contando las copias CPU↔GPU).\n",
+               "| N | T V1 ingenua | T V1 bloques | T V2 bloques | cuBLAS vs V1 bloques | cuBLAS vs V2 | "
+               "CUDA+registros vs V1 bloques | cuBLAS vs V1 ingenua |",
+               "|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        for n in sorted(set(G.N) & set(C.N)):
+            def ct(algo):
+                r = C[(C.algo == algo) & (C.N == n)]
+                return (r.t_mean.iloc[0], r.t_std.iloc[0]) if not r.empty else (np.nan, np.nan)
+            tn, tb, to = ct("naive"), ct("blocked"), ct("omp_blocked")
+            cb = G[(G.algo == "cublas") & (G.N == n)].iloc[0]
+            rg = G[(G.algo == "gpu_reg") & (G.N == n)]
+            tot = cb.th + cb.tk + cb.td
+            sp = lambda t, k=cb.tk, tt=tot: "—" if np.isnan(t) else f"{t / k:.0f}× ({t / tt:.0f}×)"
+            reg = "—" if rg.empty else f"{tb[0] / rg.tk.iloc[0]:.0f}×"
+            ft = lambda x: "—" if np.isnan(x[0]) else fmt_t(*x)
+            md.append(f"| {n} | {ft(tn)} | {ft(tb)} | {ft(to)} | {sp(tb[0])} | {sp(to[0])} | {reg} | "
+                      f"{sp(tn[0])} |")
+
+    # --- Amdahl en GPU: las copias son la parte que no se acelera ---
+    md += ["\n## Amdahl en la GPU: copias CPU↔GPU\n",
+           "Fracción no acelerada f = (t_h2d + t_d2h) / (t_h2d + t_kernel + t_d2h). "
+           "Límite: aunque el kernel tardara 0, el tiempo no bajaría de t_h2d + t_d2h.\n",
+           "| N | Variante | t_h2d (s) | t_kernel (s) | t_d2h (s) | f (copias) |",
+           "|---:|---|---:|---:|---:|---:|"]
+    for n in sorted(G.N.unique()):
+        for algo in ["gpu_naive", "cublas"]:
+            r = G[(G.algo == algo) & (G.N == n)]
+            if r.empty:
+                continue
+            r = r.iloc[0]
+            f = (r.th + r.td) / (r.th + r.tk + r.td)
+            md.append(f"| {n} | {GPU_NAME[algo]} | {r.th:.5f} | {r.tk:.5f} | {r.td:.5f} | {f:.2f} |")
+
+    # --- figuras ---
+    fig, ax = plt.subplots(figsize=(7, 4.3))
+    for algo in order:
+        r = G[G.algo == algo].sort_values("N")
+        if r.empty:
+            continue
+        ax.errorbar(r.N, r.gk, yerr=r.gk_std, marker="o", capsize=3, color=GPU_COLOR[algo],
+                    label=GPU_NAME[algo])
+        ax.annotate(f"{r.gk.iloc[-1]:.0f}", (r.N.iloc[-1], r.gk.iloc[-1]), textcoords="offset points",
+                    xytext=(6, 0), va="center", fontsize=8, color=INK2)
+    if C is not None:
+        for algo, lab, ls in [("blocked", "CPU V1 por bloques", "--"),
+                              ("omp_blocked", "CPU V2 por bloques (todos los núcleos)", ":")]:
+            r = C[C.algo == algo].sort_values("N")
+            if not r.empty:
+                ax.plot(r.N, r.gflops, ls=ls, color=INK2, marker=".", label=lab)
+    ax.set_xscale("log", base=2)
+    ns = sorted(G.N.unique())
+    ax.set_xticks(ns, [str(n) for n in ns])
+    ax.set_yscale("log")
+    plain_log_y(ax)
+    ax.set_xlabel("Tamaño N")
+    ax.set_ylabel("GFLOP/s (escala log, solo cómputo)")
+    ax.set_title(f"V3 en {dev}: cada optimización acerca a cuBLAS")
+    ax.legend(fontsize=8, loc="center left", bbox_to_anchor=(1.12, 0.5))
+    save(fig, "h3_gflops.png")
+
+    nmax = max(ns)
+    nsmall = min([n for n in ns if n >= 1024] or [nmax])
+    panels = [nsmall, nmax] if nsmall != nmax else [nmax]
+    fig, axes = plt.subplots(1, len(panels), figsize=(5.2 * len(panels), 3.6), squeeze=False)
+    for ax, nn in zip(axes[0], panels):
+        labels, h2d, ker, d2h = [], [], [], []
+        for algo in order:
+            r = G[(G.algo == algo) & (G.N == nn)]
+            if r.empty:
+                continue
+            r = r.iloc[0]
+            labels.append(GPU_NAME[algo]); h2d.append(r.th * 1e3); ker.append(r.tk * 1e3)
+            d2h.append(r.td * 1e3)
+        y = np.arange(len(labels))
+        ax.barh(y, h2d, color="#9ec5f0", label="Copia CPU→GPU (A, B)", edgecolor=SURFACE)
+        ax.barh(y, ker, left=h2d, color="#1baf7a", label="Kernel", edgecolor=SURFACE)
+        ax.barh(y, d2h, left=np.add(h2d, ker), color="#f2b48f", label="Copia GPU→CPU (C)",
+                edgecolor=SURFACE)
+        for yi, (a_, b_, c_) in enumerate(zip(h2d, ker, d2h)):
+            tot = a_ + b_ + c_
+            ax.text(tot, yi, f" copias {100 * (a_ + c_) / tot:.0f} %", va="center", fontsize=8,
+                    color=INK2)
+        ax.set_yticks(y, labels if ax is axes[0][0] else [""] * len(labels))
+        ax.invert_yaxis()
+        ax.set_xlabel("Tiempo (ms)")
+        ax.set_title(f"N = {nn}")
+        ax.set_xlim(right=ax.get_xlim()[1] * 1.25)
+    h, l = axes[0][0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncols=3, bbox_to_anchor=(0.5, 1.06), fontsize=8)
+    fig.suptitle("¿Dónde se va el tiempo en la GPU?", y=1.12, fontsize=11)
+    save(fig, "h3_breakdown.png")
+
+    # --- roofline GPU ---
+    kv = read_kv(H3 / "gpu_info.txt")
+    if kv.get("peak_fp32_gflops"):
+        peak, bw = kv["peak_fp32_gflops"], kv["bw_d2d_measured_gbs"]
+        fig, ax = plt.subplots(figsize=(6.6, 4.2))
+        ridge = draw_roofline(ax, peak, bw, f"Techo {dev}")
+        rows = []
+        for algo in order:
+            r = G[(G.algo == algo) & (G.N == nmax)]
+            if r.empty:
+                continue
+            gk = r.gk.iloc[0]
+            ax.plot([AI_GPU[algo]], [gk], marker="o", ms=8, ls="none", color=GPU_COLOR[algo],
+                    label=GPU_NAME[algo], markeredgecolor=SURFACE, markeredgewidth=1.5)
+            roof = min(peak, AI_GPU[algo] * bw)
+            rows.append(f"| {GPU_NAME[algo]} | {AI_GPU[algo]:g} | {gk:.0f} | {roof:.0f} | "
+                        f"{100 * gk / roof:.0f} % | {'memoria' if AI_GPU[algo] * bw < peak else 'cómputo'} |")
+        ax.set_xscale("log"); ax.set_yscale("log")
+        ax.set_xlabel("Intensidad aritmética (FLOP/byte, modelo de tráfico a DRAM)")
+        ax.set_ylabel("GFLOP/s")
+        ax.set_title(f"Roofline de la GPU, N = {nmax}")
+        ax.legend(fontsize=8, loc="lower right")
+        save(fig, "roofline_gpu.png")
+        md += ["\n## Roofline de la GPU\n",
+               f"Pico FP32 teórico = **{peak:.0f} GFLOP/s**; ancho de banda medido (copia "
+               f"dentro de la GPU) = **{bw:.0f} GB/s** (teórico {kv.get('bw_theoretical_gbs', 0):.0f}). "
+               f"Ridge = {ridge:.1f} FLOP/byte. Copias CPU↔GPU (pinned): "
+               f"{kv.get('bw_h2d_pinned_gbs', 0):.1f} GB/s de ida y {kv.get('bw_d2h_pinned_gbs', 0):.1f} de regreso.\n",
+               "| Variante | I (FLOP/B) | GFLOP/s | Techo en esa I | % del techo | Limitado por |",
+               "|---|---:|---:|---:|---:|---|"] + rows
+    return md
+
+
 def main() -> None:
     cores = physical_cores()
     print("H1:")
     (ROOT / "results" / "h1_summary.md").write_text("\n".join(h1()) + "\n")
     print("H2:")
-    (ROOT / "results" / "h2_summary.md").write_text("\n".join(h2(cores)) + "\n")
-    print("Tablas en results/h1_summary.md y results/h2_summary.md")
+    (ROOT / "results" / "h2_summary.md").write_text(
+        "\n".join(h2(cores) + h2_init(cores) + roofline_cpu(cores)) + "\n")
+    print("H3:")
+    (ROOT / "results" / "h3_summary.md").write_text("\n".join(h3()) + "\n")
+    print("Tablas en results/h1_summary.md, h2_summary.md y h3_summary.md")
 
 
 if __name__ == "__main__":

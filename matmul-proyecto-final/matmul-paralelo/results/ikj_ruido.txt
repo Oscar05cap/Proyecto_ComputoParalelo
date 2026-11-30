@@ -1,0 +1,13 @@
+# Verificación de una anomalía (2026-11-29, VM de results/hardware.txt)
+# En run_h2.sh, con N = 1024, ikj (V1) midió 0.232 s y omp_ikj con 1 hilo 0.137 s, aunque llaman al
+# mismo núcleo (ikj_rows). Repetido en 3 rondas alternadas (5 repeticiones cada una):
+#
+# ronda   ikj (V1)            omp_ikj, 1 hilo
+# 1       0.2154 ± 0.0232 s   0.1883 ± 0.0026 s
+# 2       0.1911 ± 0.0467 s   0.2308 ± 0.0318 s
+# 3       0.1964 ± 0.0035 s   0.1938 ± 0.0066 s
+#
+# Conclusión: no hay diferencia sistemática; la de run_h2.sh fue ruido. Las versiones cuyo dato
+# vive en la L3 (ingenua i-j-k, i-k-j) varían hasta ±25 % entre corridas en esta VM: la L3 de
+# 504 MiB es compartida con otras máquinas virtuales del servidor. La versión por bloques, que
+# trabaja desde la L2 privada de cada núcleo, varía ≤ 7 %. El análisis de escalamiento se apoya en ella.

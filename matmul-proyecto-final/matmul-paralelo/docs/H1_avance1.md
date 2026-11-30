@@ -4,7 +4,9 @@
 **Tema 4:** Multiplicación de matrices como núcleo del deep learning.
 **Equipo:** [Integrante 1] · [Integrante 2] · [Integrante 3]
 
-> Todas las cifras de este documento se generaron con `scripts/profile_h1.sh`, `scripts/run_h1.sh` y `scripts/analyze.py`. Las tablas completas están en `results/h1_summary.md` y los datos crudos en `results/raw/`.
+> **Nota (29 nov):** este documento es el avance tal como se entregó. Sus cifras corresponden a la corrida del 24 nov, archivada en `results/archive_h2_nov24/`, y sus figuras están en `docs/figs_h2/`. Después se activó la contracción a FMA (`-ffp-contract=fast`, +16 %; ver `results/fma_ab.txt`) y se volvió a medir todo. Las cifras finales están en el reporte final.
+
+> Todas las cifras de este documento se generaron con `scripts/profile_h1.sh`, `scripts/run_h1.sh` y `scripts/analyze.py`. Las tablas completas están en `results/archive_h2_nov24/h1_summary.md` y los datos crudos en `results/archive_h2_nov24/raw/`.
 > **Hardware:** máquina virtual con 2 vCPU Intel Xeon @ 2.1 GHz (AVX-512), L1d 48 KiB y L2 2 MiB por núcleo, L3 compartida de 260 MiB y 7.8 GiB de RAM. GCC 13.3 con `-O3 -march=native`.
 
 ## 1. Resumen
@@ -74,7 +76,7 @@ La aglomeración por bloques es la que aumenta la **intensidad aritmética**: co
 
 ### 4.1 gprof: el tiempo está en el núcleo
 
-`make profile` compila con `-pg -fno-inline`. Corrida con N = 1024 (`results/profile/gprof_*.txt`):
+`make profile` compila con `-pg -fno-inline`. Corrida con N = 1024 (`results/archive_h2_nov24/profile/gprof_*.txt`):
 
 | Versión | Función caliente | % de las muestras de gprof | Inicialización medida con `t_setup` |
 |---|---|---:|---:|
@@ -104,7 +106,7 @@ Con N = 512, B ocupa 1 MiB y cabe completa en la L2 (2 MiB), así que la versió
 
 Al medir notamos que la ingenua tarda **4.30 s con N = 1024 pero solo 0.80 s con N = 1000 y 0.96 s con N = 1048**, aunque N = 1024 tiene apenas 7 % más operaciones que N = 1000.
 
-![Potencias de 2](figs/h1_alias.png)
+![Potencias de 2](figs_h2/h1_alias.png)
 
 Cachegrind solo modela la L1 y el último nivel (aquí la L3 de 260 MiB, donde todo cabe), así que lo corrimos otra vez simulando la L2 real como último nivel (`--LL=2097152,16,64`: 2 MiB, 16 vías, líneas de 64 B):
 
@@ -119,7 +121,7 @@ Es una lección práctica para deep learning: por eso las bibliotecas rellenan (
 
 ## 5. Resultados de la línea base
 
-![Rendimiento V1](figs/h1_gflops_vs_n.png)
+![Rendimiento V1](figs_h2/h1_gflops_vs_n.png)
 
 | N | Ingenua i-j-k | Ingenua i-k-j | Por bloques (bs = 128) | Bloques vs ingenua |
 |---:|---:|---:|---:|---:|
@@ -128,11 +130,11 @@ Es una lección práctica para deep learning: por eso las bibliotecas rellenan (
 | 1024 | 4.42 s · 0.5 | 0.139 s · 15.5 | 0.086 s · 24.9 | 51× |
 | 2048 | 39.7 s · 0.4 | 1.09 s · 15.7 | 0.744 s · 23.1 | **53×** |
 
-(5 repeticiones; las desviaciones estándar están en `results/h1_summary.md` y son ≤ 6 % del promedio, salvo en N = 256, donde los tiempos son de ~1 ms y llegan al 15 %.)
+(5 repeticiones; las desviaciones estándar están en `results/archive_h2_nov24/h1_summary.md` y son ≤ 6 % del promedio, salvo en N = 256, donde los tiempos son de ~1 ms y llegan al 15 %.)
 
 ### Elección del tamaño de bloque
 
-![Tamaño de bloque](figs/h1_block_size.png)
+![Tamaño de bloque](figs_h2/h1_block_size.png)
 
 Bloques chicos (16–32) desperdician el ciclo interno vectorizado: con AVX-512, un renglón de 16 floats es una sola instrucción, y el costo de los ciclos externos domina. Bloques muy grandes (256 con N = 2048) ya no caben en L2. El máximo está entre bs = 192 y 256 (24.5–27.3 GFLOP/s), pero el rendimiento varía poco desde bs = 96. Elegimos **bs = 128** como compromiso: con N = 2048 queda a 6 % del mejor (23.0 contra 24.5 GFLOP/s); con N = 1024 la diferencia es mayor en el barrido (23.6 contra 27.3, aunque con mucha variación: ±0.02 s), y en la línea base dio 24.9. Lo preferimos a bs = 192 porque divide exactamente a las potencias de 2 (sin bloques de borde angostos) y porque un bloque de B (64 KiB) más uno de C (64 KiB) caben con holgura en los 2 MiB de L2. En la máquina del equipo hay que repetir este barrido, porque el óptimo depende del tamaño de su L2.
 

@@ -1,0 +1,8 @@
+cpu_threads=2
+simd_width_floats=16
+peak_fp32_gflops_1thread=213.1
+peak_fp32_gflops=400.9
+bw_triad_gbs_1thread=15.5
+bw_triad_gbs=23.9
+bw_l3_gbs_1thread=31.7
+bw_l3_gbs=42.1

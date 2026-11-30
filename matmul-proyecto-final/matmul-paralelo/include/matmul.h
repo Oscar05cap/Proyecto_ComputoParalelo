@@ -13,6 +13,10 @@
 
 #include <stddef.h>
 
+#ifdef __cplusplus   /* para poder incluirlo desde CUDA/C++ (v3_gpu/) */
+extern "C" {
+#endif
+
 /* ---------- V1: versiones secuenciales (src/matmul_seq.c) ---------- */
 
 /* V1a. Ingenua "de libro": orden i-j-k. El ciclo interno recorre B por columnas
@@ -52,10 +56,19 @@ float *mat_alloc(size_t rows, size_t cols);            /* alineada a 64 B, puest
 void   mat_free(float *X);
 void   mat_fill_random(float *X, size_t rows, size_t cols, unsigned seed); /* U(-1, 1) */
 void   mat_zero(float *X, size_t rows, size_t cols);
+/* Variantes paralelas para --init par (src/utils.c). La fila r se llena con un
+ * generador sembrado con (seed, r): el resultado no depende del número de hilos. */
+float *mat_alloc_uninit(size_t rows, size_t cols);      /* alineada a 64 B, SIN poner a 0 */
+void   mat_fill_random_rows(float *X, size_t rows, size_t cols, unsigned seed, int threads);
+void   mat_zero_par(float *X, size_t rows, size_t cols, int threads);
 /* Referencia de alta precisión: acumula en double. */
 void   matmul_reference(const float *A, const float *B, float *C, int M, int N, int K);
 /* Error relativo por norma: max|C - R| / max|R|. Se acepta si < 1e-4 (FP32). */
 double mat_max_rel_error(const float *C, const float *R, size_t rows, size_t cols);
 double wall_time(void);                                 /* segundos, reloj monotónico */
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* MATMUL_H */

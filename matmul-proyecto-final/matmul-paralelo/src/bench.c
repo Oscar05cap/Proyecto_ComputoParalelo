@@ -3,12 +3,17 @@
  * Uso:
  *   ./bin/matmul_bench --algo ALGO --n N [--m M --k K] [--bs 128] [--threads P]
  *                      [--reps 5] [--warmup 1] [--check] [--csv archivo.csv]
+ *                      [--init serial|par]
  *
  *   ALGO: naive | ikj | blocked            (V1, secuenciales)
  *         omp_naive | omp_ikj | omp_blocked (V2, OpenMP)
  *
  * Cada repetición se cronometra por separado y se escribe una fila en el CSV:
- *   algo,M,N,K,bs,threads,rep,time_s,gflops,rel_err,t_setup_s
+ *   algo,M,N,K,bs,threads,rep,time_s,gflops,rel_err,t_setup_s,init
+ *
+ * --init par: reserva e inicializa A, B y C en paralelo con los mismos hilos
+ *   (generador sembrado por fila, así los datos no dependen del número de hilos).
+ *   Sirve para medir cuánto baja la fracción serial f de Amdahl.
  * GFLOP/s = 2*M*N*K / tiempo / 1e9.
  */
 #include "matmul.h"
@@ -43,7 +48,7 @@ static void usage(const char *prog)
 {
     fprintf(stderr,
             "Uso: %s --algo ALGO --n N [--m M --k K] [--bs BS] [--threads P]\n"
-            "          [--reps R] [--warmup W] [--check] [--csv archivo]\n"
+            "          [--reps R] [--warmup W] [--check] [--csv archivo] [--init serial|par]\n"
             "ALGO: naive ikj blocked omp_naive omp_ikj omp_blocked\n", prog);
     exit(EXIT_FAILURE);
 }
@@ -59,6 +64,7 @@ int main(int argc, char **argv)
 {
     const char *algo_name = NULL, *csv_path = NULL;
     int M = 0, N = 0, K = 0, bs = 128, threads = 0, reps = 5, warmup = 1, check = 0;
+    int par_init = 0;
     unsigned seed = 42;
 
     for (int i = 1; i < argc; ++i) {
@@ -73,6 +79,12 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--seed")    && i + 1 < argc) seed = (unsigned)atoi(argv[++i]);
         else if (!strcmp(argv[i], "--csv")     && i + 1 < argc) csv_path = argv[++i];
         else if (!strcmp(argv[i], "--check")) check = 1;
+        else if (!strcmp(argv[i], "--init")    && i + 1 < argc) {
+            ++i;
+            if      (!strcmp(argv[i], "par"))    par_init = 1;
+            else if (!strcmp(argv[i], "serial")) par_init = 0;
+            else usage(argv[0]);
+        }
         else usage(argv[0]);
     }
     if (!algo_name || N <= 0 || bs <= 0 || reps <= 0) usage(argv[0]);
@@ -87,13 +99,24 @@ int main(int argc, char **argv)
     if (a->kind == OMP && threads > 0) omp_set_num_threads(threads);
     const int used_threads = (a->kind == OMP) ? omp_get_max_threads() : 1;
 
-    /* --- Parte secuencial del programa (cuenta como fracción serial en Amdahl) --- */
+    /* --- Reserva e inicialización: la parte serial del programa (fracción f de
+     *     Amdahl), salvo con --init par, que la reparte entre used_threads hilos --- */
     double t0 = wall_time();
-    float *A = mat_alloc((size_t)M, (size_t)K);
-    float *B = mat_alloc((size_t)K, (size_t)N);
-    float *C = mat_alloc((size_t)M, (size_t)N);
-    mat_fill_random(A, (size_t)M, (size_t)K, seed);
-    mat_fill_random(B, (size_t)K, (size_t)N, seed + 1);
+    float *A, *B, *C;
+    if (par_init) {
+        A = mat_alloc_uninit((size_t)M, (size_t)K);
+        B = mat_alloc_uninit((size_t)K, (size_t)N);
+        C = mat_alloc_uninit((size_t)M, (size_t)N);
+        mat_fill_random_rows(A, (size_t)M, (size_t)K, seed, used_threads);
+        mat_fill_random_rows(B, (size_t)K, (size_t)N, seed + 1, used_threads);
+        mat_zero_par(C, (size_t)M, (size_t)N, used_threads);
+    } else {
+        A = mat_alloc((size_t)M, (size_t)K);
+        B = mat_alloc((size_t)K, (size_t)N);
+        C = mat_alloc((size_t)M, (size_t)N);
+        mat_fill_random(A, (size_t)M, (size_t)K, seed);
+        mat_fill_random(B, (size_t)K, (size_t)N, seed + 1);
+    }
     const double t_setup = wall_time() - t0;
 
     float *R = NULL;
@@ -108,7 +131,7 @@ int main(int argc, char **argv)
         if (!csv) { perror(csv_path); return EXIT_FAILURE; }
         fseek(csv, 0, SEEK_END);
         if (ftell(csv) == 0)
-            fprintf(csv, "algo,M,N,K,bs,threads,rep,time_s,gflops,rel_err,t_setup_s\n");
+            fprintf(csv, "algo,M,N,K,bs,threads,rep,time_s,gflops,rel_err,t_setup_s,init\n");
     }
 
     for (int w = 0; w < warmup; ++w) run(a, A, B, C, M, N, K, bs);  /* calienta cachés/páginas */
@@ -130,9 +153,9 @@ int main(int argc, char **argv)
         sum += t; sum2 += t * t;
         if (t < best) best = t;
         if (csv)
-            fprintf(csv, "%s,%d,%d,%d,%d,%d,%d,%.6f,%.4f,%.3e,%.6f\n",
+            fprintf(csv, "%s,%d,%d,%d,%d,%d,%d,%.6f,%.4f,%.3e,%.6f,%s\n",
                     a->name, M, N, K, a->blocked ? bs : 0, used_threads, r, t,
-                    flops / t * 1e-9, err, t_setup);
+                    flops / t * 1e-9, err, t_setup, par_init ? "par" : "serial");
     }
 
     const double mean = sum / reps;

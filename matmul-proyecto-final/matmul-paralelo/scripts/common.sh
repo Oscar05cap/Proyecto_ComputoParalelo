@@ -15,7 +15,7 @@ export OMP_PROC_BIND="${OMP_PROC_BIND:-close}"
 export OMP_PLACES="${OMP_PLACES:-cores}"
 
 mkdir -p "$RAW"
-[ -x "$BIN" ] || make -C "$ROOT" >/dev/null
+make -C "$ROOT" >/dev/null   # compila (o recompila) si hace falta
 
 # Lista de hilos: 1, 2, 4, 8, ... hasta nproc, más nproc si no es potencia de 2.
 default_threads() {
@@ -28,7 +28,7 @@ default_threads() {
 }
 
 save_hardware_info() {
-    local out="$ROOT/results/hardware.txt"
+    local out="${1:-$ROOT/results/hardware.txt}"
     {
         echo "# Generado por scripts el $(date -Iseconds)"
         echo "## uname";  uname -a

@@ -98,6 +98,20 @@ int main(void)
         mat_free(A); mat_free(B); mat_free(R); mat_free(S); mat_free(P);
     }
 
+    /* La inicialización paralela (--init par) debe dar los mismos datos con
+     * cualquier número de hilos. */
+    {
+        const int R = 333, Cc = 257;
+        float *X1 = mat_alloc_uninit(R, Cc), *Xp = mat_alloc_uninit(R, Cc);
+        mat_fill_random_rows(X1, R, Cc, 42, 1);
+        for (int p = 2; p <= 8; ++p) {
+            mat_fill_random_rows(Xp, R, Cc, 42, p);
+            snprintf(label, sizeof label, "mat_fill_random_rows(%d hilos) == 1 hilo", p);
+            expect_identical(label, Xp, X1, R, Cc);
+        }
+        mat_free(X1); mat_free(Xp);
+    }
+
     if (failures) {
         printf("\n%d PRUEBAS FALLARON\n", failures);
         return EXIT_FAILURE;

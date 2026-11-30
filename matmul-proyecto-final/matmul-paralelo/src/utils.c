@@ -22,6 +22,18 @@ float *mat_alloc(size_t rows, size_t cols)
     return X;
 }
 
+float *mat_alloc_uninit(size_t rows, size_t cols)
+{
+    size_t bytes = rows * cols * sizeof(float);
+    size_t padded = (bytes + 63) & ~(size_t)63;
+    float *X = aligned_alloc(64, padded ? padded : 64);
+    if (!X) {
+        fprintf(stderr, "mat_alloc_uninit: sin memoria para %zu x %zu\n", rows, cols);
+        exit(EXIT_FAILURE);
+    }
+    return X;
+}
+
 void mat_free(float *X) { free(X); }
 
 /* Generador xorshift32: rápido, determinista y reproducible entre máquinas. */
@@ -44,6 +56,34 @@ void mat_fill_random(float *X, size_t rows, size_t cols, unsigned seed)
 void mat_zero(float *X, size_t rows, size_t cols)
 {
     memset(X, 0, rows * cols * sizeof(float));
+}
+
+/* Mezcla (seed, fila) en una semilla distinta de 0 por fila (hash de 32 bits). */
+static unsigned row_seed(unsigned seed, size_t r)
+{
+    unsigned h = seed * 2654435761u ^ (unsigned)(r * 2246822519u + 1u);
+    h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+    return h ? h : 1u;
+}
+
+void mat_fill_random_rows(float *X, size_t rows, size_t cols, unsigned seed, int threads)
+{
+    (void)threads;   /* sin -fopenmp el pragma se ignora y corre en serie */
+#pragma omp parallel for schedule(static) num_threads(threads)
+    for (long r = 0; r < (long)rows; ++r) {
+        unsigned s = row_seed(seed, (size_t)r);
+        float *x = &X[(size_t)r * cols];
+        for (size_t j = 0; j < cols; ++j)
+            x[j] = (float)((xorshift32(&s) / 4294967295.0) * 2.0 - 1.0);
+    }
+}
+
+void mat_zero_par(float *X, size_t rows, size_t cols, int threads)
+{
+    (void)threads;
+#pragma omp parallel for schedule(static) num_threads(threads)
+    for (long r = 0; r < (long)rows; ++r)
+        memset(&X[(size_t)r * cols], 0, cols * sizeof(float));
 }
 
 void matmul_reference(const float *A, const float *B, float *C, int M, int N, int K)

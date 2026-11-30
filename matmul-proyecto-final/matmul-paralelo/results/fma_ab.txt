@@ -1,0 +1,11 @@
+# Experimento A/B: contracción a FMA (2026-11-29, VM de 2 vCPU, ver results/hardware.txt)
+# Hallazgo: con -std=c11 (C ISO) gcc usa -ffp-contract=off y NO fusiona a*b + c en una
+# instrucción FMA (objdump: vmulps + vaddps por separado). Con -ffp-contract=fast sí (vfmadd).
+# Medición: versión por bloques V1, N = 2048, bs = 128, 4 rondas alternadas × 5 repeticiones.
+#
+# flags                          n    mediana GFLOP/s   media ± desv.
+# -O3 -std=c11 (sin FMA)         20   25.79             25.24 ± 1.92
+# -O3 -std=c11 -ffp-contract=fast 20  29.98             29.67 ± 1.57
+#
+# Mejora: +16 % (mediana). Desde esta fecha el Makefile usa -ffp-contract=fast.
+# El pico teórico (bin/cpu_peak) también cambia: sin FMA la CPU solo alcanza la mitad.

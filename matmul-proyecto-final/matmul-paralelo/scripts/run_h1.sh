@@ -8,6 +8,9 @@
 source "$(dirname "$0")/common.sh"
 save_hardware_info
 
+echo "== 0) Techos del roofline de la CPU (pico FMA y ancho de banda STREAM triad) =="
+"$ROOT/bin/cpu_peak" "$NPROC" | tee "$ROOT/results/cpu_peak.txt"
+
 SIZES="${SIZES:-256 512 768 1024 1536 2048}"
 NAIVE_MAX="${NAIVE_MAX:-2048}"       # la ingenua es muy lenta; limita su N máximo
 BS_LIST="${BS_LIST:-16 32 48 64 96 128 192 256}"
