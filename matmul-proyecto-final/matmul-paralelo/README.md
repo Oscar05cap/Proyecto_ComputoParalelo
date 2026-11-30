@@ -3,7 +3,12 @@
 **Proyecto integrador · Cómputo Paralelo 6BM1 · ESCOM-IPN · Semestre 27/1**
 Tema 4: ingenua → por bloques (caché) → OpenMP → comparación contra cuBLAS.
 
-**Equipo:** [Integrante 1] · [Integrante 2] · [Integrante 3]
+| Nombre                          | Boleta     | GitHub     |
+| ------------------------------- | ---------- | ---------- |
+| Angeles San Martín Oscar Daniel | 2024630876 | O5car0ckap |
+| Salas Juárez Einnar Zein        | 2024630912 | einnarzein |
+| Leyva López Daniel              | 2024630487 | dany_leyva |
+
 
 Calculamos `C = A·B` en FP32 (la operación GEMM que domina el entrenamiento y la inferencia de redes neuronales) y medimos cuánto y por qué mejora cada versión.
 
@@ -102,8 +107,4 @@ Los scripts fijan `OMP_PROC_BIND=close` y `OMP_PLACES=cores` para que las medici
 * [H0 — Propuesta](docs/H0_propuesta.md)
 * [H1 — V1, diseño con Foster y perfilado](docs/H1_avance1.md)
 * [H2 — V2 OpenMP, speedup y eficiencia](docs/H2_avance2.md)
-* Reporte final: documento compartido (exportar a PDF); presentación de la defensa y guion en `docs/defensa_guion.md`
-
-## Uso de IA
-
-Declarado según las reglas del curso: [completar qué herramientas se usaron y para qué, por ejemplo: "Claude (Anthropic) para generar el esqueleto del código, los scripts de medición y el borrador de los documentos; el equipo revisó, ejecutó y modificó todo"]. Regla de oro: cada integrante debe poder explicar y modificar en vivo cualquier parte del código.
+* Reporte final
