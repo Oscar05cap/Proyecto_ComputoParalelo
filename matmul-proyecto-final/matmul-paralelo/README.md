@@ -7,13 +7,13 @@ Tema 4: ingenua → por bloques (caché) → OpenMP → comparación contra cuBL
 
 Calculamos `C = A·B` en FP32 (la operación GEMM que domina el entrenamiento y la inferencia de redes neuronales) y medimos cuánto y por qué mejora cada versión.
 
-| Versión | Qué hace | Archivo | Estado |
-|---|---|---|---|
-| **V1a** Ingenua i-j-k | Triple ciclo de libro; recorre B por columnas | `src/matmul_seq.c` | ✅ H1 |
-| **V1b** Ingenua i-k-j | Intercambio de ciclos; recorre B y C por filas, se vectoriza | `src/matmul_seq.c` | ✅ H1 |
-| **V1c** Por bloques | *Tiling* ii-jj-kk con bloques de `bs×bs` para caché | `src/matmul_seq.c` | ✅ H1 |
-| **V2a/b/c** OpenMP | Las tres anteriores con filas o bloques de C repartidos entre hilos | `src/matmul_omp.c` | ✅ H2 |
-| **V3** GPU | Kernels CUDA (ingenuo, *tiling* 16/32 en memoria compartida, *tiling* + registros) vs `cublasSgemm` | `v3_gpu/` | ✅ Final (medir en Colab) |
+| Versión               | Qué hace                                                                                            | Archivo            | Estado                 |
+| --------------------- | --------------------------------------------------------------------------------------------------- | ------------------ | ---------------------- |
+| **V1a** Ingenua i-j-k | Triple ciclo de libro; recorre B por columnas                                                       | `src/matmul_seq.c` | H1                     |
+| **V1b** Ingenua i-k-j | Intercambio de ciclos; recorre B y C por filas, se vectoriza                                        | `src/matmul_seq.c` | H1                     |
+| **V1c** Por bloques   | *Tiling* ii-jj-kk con bloques de `bs×bs` para caché                                                 | `src/matmul_seq.c` | H1                     |
+| **V2a/b/c** OpenMP    | Las tres anteriores con filas o bloques de C repartidos entre hilos                                 | `src/matmul_omp.c` | H2                     |
+| **V3** GPU            | Kernels CUDA (ingenuo, *tiling* 16/32 en memoria compartida, *tiling* + registros) vs `cublasSgemm` | `v3_gpu/`          | Final (medir en Colab) |
 
 ## Estructura
 
